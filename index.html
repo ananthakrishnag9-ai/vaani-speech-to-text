@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vaani · Real-time Speech to Text</title>
+  <meta name="description" content="Real-time multilingual speech-to-text for Hindi, English and Hinglish." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙️</text></svg>" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">वा</div>
+      <div>
+        <h1>Vaani</h1>
+        <p>Real-time speech to text · Hindi · English · Hinglish</p>
+      </div>
+    </div>
+    <div class="status-pill" id="health-pill"><span class="dot"></span><span id="health-text">Checking…</span></div>
+  </header>
+
+  <main class="layout">
+    <div id="config-warning" class="banner warning" hidden></div>
+
+    <!-- Live transcription -->
+    <section class="card live" aria-labelledby="live-heading">
+      <div class="card-head">
+        <h2 id="live-heading">Live transcription</h2>
+        <div class="controls">
+          <label class="field">
+            <span>Language</span>
+            <select id="language"></select>
+          </label>
+          <label class="field">
+            <span>Engine</span>
+            <select id="provider"></select>
+          </label>
+          <label class="toggle">
+            <input type="checkbox" id="autosave" checked />
+            <span>Auto-save</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="recorder">
+        <button id="mic-btn" class="mic" type="button" aria-pressed="false" aria-label="Start recording">
+          <svg class="icon-mic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>
+          <svg class="icon-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+        </button>
+        <div class="recorder-info">
+          <div class="timer" id="timer">00:00</div>
+          <div class="meter" id="meter" aria-hidden="true"></div>
+          <div class="live-status" id="live-status" role="status">Press the mic and start speaking. Mixing Hindi and English is fine.</div>
+        </div>
+      </div>
+
+      <div class="transcript" id="transcript" aria-live="polite"><span class="committed" id="committed"></span><span class="interim" id="interim"></span><span class="placeholder" id="placeholder">e.g. “आज की meeting में हम new feature discuss करेंगे.”</span></div>
+
+      <div class="transcript-actions">
+        <button class="btn ghost" id="speak-live" type="button" disabled>🔊 Speak</button>
+        <button class="btn ghost" id="copy-live" type="button" disabled>Copy</button>
+        <button class="btn ghost" id="clear-live" type="button" disabled>Clear</button>
+        <button class="btn primary" id="save-live" type="button" hidden>Save to history</button>
+      </div>
+    </section>
+
+    <!-- Stats -->
+    <section class="stats" aria-label="Statistics">
+      <div class="stat"><span class="stat-label">Transcriptions</span><span class="stat-value" id="stat-total">0</span></div>
+      <div class="stat"><span class="stat-label">Audio transcribed</span><span class="stat-value" id="stat-duration">0:00</span></div>
+      <div class="stat"><span class="stat-label">Words</span><span class="stat-value" id="stat-words">0</span></div>
+      <div class="stat"><span class="stat-label">Hinglish (mixed)</span><span class="stat-value" id="stat-mixed">0</span></div>
+    </section>
+
+    <!-- History -->
+    <section class="card history" aria-labelledby="history-heading">
+      <div class="card-head">
+        <h2 id="history-heading">Transcription history</h2>
+        <div class="controls">
+          <input id="search" class="search" type="search" placeholder="Search transcriptions…" aria-label="Search transcriptions" />
+          <select id="script-filter" aria-label="Filter by language">
+            <option value="">All languages</option>
+            <option value="mixed">Hinglish (mixed)</option>
+            <option value="hi">Contains Hindi</option>
+            <option value="en">Contains English</option>
+          </select>
+          <button class="btn primary" id="new-btn" type="button">+ New</button>
+        </div>
+      </div>
+      <div id="history-list" class="history-list"></div>
+      <nav class="pager" id="pager" aria-label="Pagination">
+        <button class="btn ghost" id="prev-page" type="button">← Prev</button>
+        <span id="page-info"></span>
+        <button class="btn ghost" id="next-page" type="button">Next →</button>
+      </nav>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Built with FastAPI · PostgreSQL · Gemini Live API / Whisper · Web Audio API ·
+    <a href="/docs" target="_blank" rel="noopener">API docs</a>
+  </footer>
+
+  <!-- Create / edit dialog -->
+  <dialog id="edit-dialog" class="dialog">
+    <form method="dialog" id="edit-form">
+      <h3 id="edit-title">Edit transcription</h3>
+      <label class="field block"><span>Title</span><input id="edit-title-input" maxlength="200" placeholder="Auto-generated if left empty" /></label>
+      <label class="field block"><span>Text</span><textarea id="edit-text" rows="7" required></textarea></label>
+      <label class="field block"><span>Language</span><select id="edit-language"></select></label>
+      <div class="dialog-actions">
+        <button class="btn ghost" value="cancel" type="button" id="edit-cancel">Cancel</button>
+        <button class="btn primary" type="submit" id="edit-save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Delete confirmation -->
+  <dialog id="confirm-dialog" class="dialog small">
+    <form method="dialog">
+      <h3>Delete transcription?</h3>
+      <p id="confirm-text" class="muted"></p>
+      <div class="dialog-actions">
+        <button class="btn ghost" value="cancel">Cancel</button>
+        <button class="btn danger" value="confirm">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <script src="app.js" defer></script>
+</body>
+</html>

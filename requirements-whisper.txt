@@ -1,0 +1,4 @@
+# Optional: self-hosted, open-source speech-to-text engine (OpenAI Whisper via CTranslate2).
+# Needs ~1-2 GB RAM for the "small" model on CPU.
+faster-whisper>=1.1
+numpy>=1.26

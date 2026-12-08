@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: vaani
+          POSTGRES_PASSWORD: vaani
+          POSTGRES_DB: vaani
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U vaani" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements-dev.txt numpy
+      - name: Lint
+        run: ruff check .
+      - name: Tests (SQLite)
+        run: pytest -q
+      - name: Smoke test against PostgreSQL
+        env:
+          DATABASE_URL: postgresql://vaani:vaani@localhost:5432/vaani
+        run: |
+          python - <<'EOF'
+          from fastapi.testclient import TestClient
+          from app.main import app
+          with TestClient(app) as c:
+              r = c.post("/api/transcriptions", json={"text": "नमस्ते world"})
+              assert r.status_code == 201 and r.json()["detected_languages"] == "en,hi"
+              assert c.get("/api/transcriptions", params={"q": "world"}).json()["total"] == 1
+              assert c.delete(f"/api/transcriptions/{r.json()['id']}").status_code == 204
+          print("PostgreSQL smoke test passed")
+          EOF
